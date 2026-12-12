@@ -23,13 +23,23 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @Extension
 public class BuildScanEnvironmentContributor extends EnvironmentContributor {
+
+    /**
+     * Runs whose environment this thread is building right now. Reading a credential can itself ask for the build
+     * environment, for example an oidc-provider id token that expands {@code ${JOB_URL}}, which calls this contributor
+     * again. The {@link DevelocityParametersAction} is only added once credentials are read, so it cannot stop that.
+     */
+    private static final ThreadLocal<Set<Run<?, ?>>> IN_PROGRESS =
+            ThreadLocal.withInitial(() -> Collections.newSetFromMap(new IdentityHashMap<>()));
 
     private final ShortLivedTokenClientFactory shortLivedTokenClientFactory;
 
@@ -47,7 +57,18 @@ public class BuildScanEnvironmentContributor extends EnvironmentContributor {
         if (alreadyExecuted(run)) {
             return;
         }
+        Set<Run<?, ?>> inProgress = IN_PROGRESS.get();
+        if (!inProgress.add(run)) {
+            return;
+        }
+        try {
+            contribute(run, listener);
+        } finally {
+            inProgress.remove(run);
+        }
+    }
 
+    private void contribute(Run<?, ?> run, TaskListener listener) {
         String accessKeyCredentialId = InjectionConfig.get().getAccessKeyCredentialId();
         String gradlePluginRepositoryCredentialId = InjectionConfig.get().getGradlePluginRepositoryCredentialId();
 
