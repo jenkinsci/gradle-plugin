@@ -2,6 +2,7 @@ package hudson.plugins.gradle.injection
 
 import com.cloudbees.plugins.credentials.CredentialsScope
 import com.cloudbees.plugins.credentials.SystemCredentialsProvider
+import com.cloudbees.plugins.credentials.impl.BaseStandardCredentials
 import com.cloudbees.plugins.credentials.impl.UsernamePasswordCredentialsImpl
 import hudson.EnvVars
 import hudson.model.ParameterValue
@@ -12,6 +13,7 @@ import hudson.plugins.gradle.injection.BuildScanEnvironmentContributor.Develocit
 import hudson.plugins.gradle.injection.token.ShortLivedTokenClient
 import hudson.plugins.gradle.injection.token.ShortLivedTokenClientFactory
 import hudson.util.Secret
+import org.jenkinsci.plugins.plaincredentials.StringCredentials
 import org.jenkinsci.plugins.plaincredentials.impl.StringCredentialsImpl
 import spock.lang.Subject
 
@@ -255,6 +257,58 @@ class BuildScanEnvironmentContributorIntegrationTest extends BaseJenkinsIntegrat
                 paramEquals(parameters[1], 'DEVELOCITY_ACCESS_KEY', 'localhost=xyz')
                 paramEquals(parameters[2], 'DEVELOCITY_INJECTION_PLUGIN_REPOSITORY_PASSWORD', 'foo')
             }
+        }
+    }
+
+    def 'does not recurse when reading the access key needs the build environment'() {
+        given:
+        def config = InjectionConfig.get()
+        config.setEnabled(true)
+        def accessKeyCredentialId = UUID.randomUUID().toString()
+        config.setAccessKeyCredentialId(accessKeyCredentialId)
+        config.save()
+
+        // Like oidc-provider's IdTokenStringCredentials, which expands claim templates such as ${JOB_URL}
+        // and so asks for the build environment, which runs this contributor again.
+        // Without a re-entry guard that never ends; the test stops it after a few levels.
+        def secretReads = 0
+        EnvironmentReadingStringCredentials.onGetSecret = {
+            secretReads++
+            if (secretReads < 10) {
+                buildScanEnvironmentContributor.buildEnvironmentFor(run, new EnvVars(), TaskListener.NULL)
+            }
+        }
+        SystemCredentialsProvider.getInstance().getCredentials().add(
+                new EnvironmentReadingStringCredentials(accessKeyCredentialId, "invalidSecret"))
+        SystemCredentialsProvider.getInstance().save()
+
+        when:
+        buildScanEnvironmentContributor.buildEnvironmentFor(run, new EnvVars(), TaskListener.NULL)
+
+        then:
+        noExceptionThrown()
+        secretReads == 1
+        1 * run.addAction { it.is(DevelocityParametersAction.empty()) }
+
+        cleanup:
+        EnvironmentReadingStringCredentials.onGetSecret = null
+    }
+
+    static class EnvironmentReadingStringCredentials extends BaseStandardCredentials implements StringCredentials {
+
+        static Closure onGetSecret
+
+        private final Secret secret
+
+        EnvironmentReadingStringCredentials(String id, String secret) {
+            super(CredentialsScope.GLOBAL, id, "Credentials that read the build environment")
+            this.secret = Secret.fromString(secret)
+        }
+
+        @Override
+        Secret getSecret() {
+            onGetSecret?.call()
+            return secret
         }
     }
 
