@@ -6,7 +6,9 @@ import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 import spock.lang.Specification
 import spock.lang.Subject
+import spock.lang.Tag
 
+@Tag('parallel')
 class MavenExtensionsHandlerIntegrationTest extends Specification {
 
     @Rule

@@ -7,10 +7,12 @@ import io.jenkins.plugins.casc.misc.JenkinsConfiguredWithCodeRule
 import org.junit.Rule
 import org.junit.rules.RuleChain
 import spock.lang.Subject
+import spock.lang.Tag
 import spock.lang.Unroll
 
 @Unroll
 @Subject(InjectionConfig.class)
+@Tag('parallel')
 class InjectionConfigWithCasCIntegrationTest extends AbstractIntegrationTest {
     @Rule
     public final RuleChain rules = RuleChain.outerRule(noSpaceInTmpDirs).around(new JenkinsConfiguredWithCodeRule())
