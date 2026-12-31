@@ -59,6 +59,12 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <dependency>
+                <!-- Needed by oidc-provider. The BOM has an older version, which would break it in tests. -->
+                <groupId>io.jenkins.plugins</groupId>
+                <artifactId>jjwt-api</artifactId>
+                <version>0.13.0-141.vd58b_a_9592b_6c</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
     <dependencies>
@@ -76,6 +82,13 @@
         <dependency>
             <groupId>io.jenkins.plugins</groupId>
             <artifactId>commons-lang3-api</artifactId>
+        </dependency>
+        <dependency>
+            <!-- Jenkins won't load this plugin if an older version is installed, even though it is optional. So don't raise it without need. -->
+            <groupId>io.jenkins.plugins</groupId>
+            <artifactId>oidc-provider</artifactId>
+            <version>219.v598fcf17d4b_c</version>
+            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>io.jenkins.plugins</groupId>

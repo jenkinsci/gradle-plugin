@@ -1,5 +1,6 @@
 package hudson.plugins.gradle.injection;
 
+import com.cloudbees.plugins.credentials.CredentialsMatcher;
 import com.cloudbees.plugins.credentials.CredentialsMatchers;
 import com.cloudbees.plugins.credentials.CredentialsProvider;
 import com.cloudbees.plugins.credentials.CredentialsScope;
@@ -463,7 +464,7 @@ public class InjectionConfig extends GlobalConfiguration {
 
     @Restricted(NoExternalUse.class)
     @POST
-    public FormValidation doCheckAccessKeyCredentialId(@QueryParameter String value) {
+    public FormValidation doCheckAccessKeyCredentialId(@QueryParameter String value, @QueryParameter String server) {
         if (doesNotHaveAdministerPermission()) {
             return FormValidation.error("Validating access key credential ID requires 'Administer' permission");
         }
@@ -475,15 +476,31 @@ public class InjectionConfig extends GlobalConfiguration {
 
         List<StringCredentials> credentials = CredentialsProvider.lookupCredentialsInItem(StringCredentials.class, null, null);
 
-        String accessKeyFromCredentialId = credentials.stream()
+        StringCredentials credential = credentials.stream()
                 .filter(it -> it.getId().equals(accessKeyId))
                 .findFirst()
-                .map(it -> it.getSecret().getPlainText())
                 .orElse(null);
 
-        return DevelocityAccessCredentials.isValid(accessKeyFromCredentialId)
+        if (credential == null) {
+            return FormValidation.error(Messages.InjectionConfig_InvalidAccessKeyCredential());
+        }
+        if (OidcIdTokenSupport.isIdToken(credential)) {
+            // Don't read the secret, that would create a token
+            return checkIdTokenAudience(OidcIdTokenSupport.getAudience(credential), Util.fixEmptyAndTrim(server));
+        }
+
+        return DevelocityAccessCredentials.isValid(credential.getSecret().getPlainText())
                 ? FormValidation.ok()
                 : FormValidation.error(Messages.InjectionConfig_InvalidAccessKey());
+    }
+
+    private static FormValidation checkIdTokenAudience(@CheckForNull String audience, @CheckForNull String server) {
+        if (!ServerOrigin.of(audience).isPresent()) {
+            return FormValidation.error(Messages.InjectionConfig_InvalidIdTokenAudience());
+        }
+        return server == null || ServerOrigin.isSame(audience, server)
+                ? FormValidation.ok()
+                : FormValidation.error(Messages.InjectionConfig_IdTokenAudienceMismatch(audience));
     }
 
     @Restricted(NoExternalUse.class)
@@ -572,11 +589,20 @@ public class InjectionConfig extends GlobalConfiguration {
 
     @SuppressWarnings("called by Jelly")
     @POST
-    public ListBoxModel doFillAccessKeyCredentialIdItems(@AncestorInPath Item project) {
-        return getAllCredentials(project);
+    public ListBoxModel doFillAccessKeyCredentialIdItems(@AncestorInPath Item project, @QueryParameter String accessKeyCredentialId) {
+        return getCredentials(project, CredentialsMatchers.instanceOf(StringCredentials.class))
+                // Keep showing a configured credential that can't be selected anymore, instead of silently clearing it
+                .includeCurrentValue(Util.fixNull(accessKeyCredentialId));
     }
 
     private static ListBoxModel getAllCredentials(Item project) {
+        return getCredentials(project, CredentialsMatchers.anyOf(
+                CredentialsMatchers.instanceOf(StandardUsernamePasswordCredentials.class),
+                CredentialsMatchers.instanceOf(StringCredentials.class)
+        ));
+    }
+
+    private static StandardListBoxModel getCredentials(Item project, CredentialsMatcher matcher) {
         StandardListBoxModel listBoxModel = new StandardListBoxModel();
 
         Jenkins jenkins = Jenkins.getInstanceOrNull();
@@ -584,17 +610,8 @@ public class InjectionConfig extends GlobalConfiguration {
             listBoxModel
                     .includeEmptyValue()
                     // Add project scoped credentials:
-                    .includeMatchingAs(ACL.SYSTEM, project, StandardCredentials.class, Collections.emptyList(),
-                            CredentialsMatchers.anyOf(
-                                    CredentialsMatchers.instanceOf(StandardUsernamePasswordCredentials.class),
-                                    CredentialsMatchers.instanceOf(StringCredentials.class)
-                            ))
-                    .includeMatchingAs(ACL.SYSTEM, jenkins, StandardCredentials.class, Collections.emptyList(),
-                            CredentialsMatchers.anyOf(
-                                    CredentialsMatchers.instanceOf(StandardUsernamePasswordCredentials.class),
-                                    CredentialsMatchers.instanceOf(StringCredentials.class)
-                            )
-                    );
+                    .includeMatchingAs(ACL.SYSTEM, project, StandardCredentials.class, Collections.emptyList(), matcher)
+                    .includeMatchingAs(ACL.SYSTEM, jenkins, StandardCredentials.class, Collections.emptyList(), matcher);
         }
 
         return listBoxModel;
