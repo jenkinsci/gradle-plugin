@@ -9,6 +9,15 @@
     "gradle-wrapper": {
         "enabled": false
     },
+    "packageRules": [
+        {
+            "description": "Raising an optional dependency breaks users who have an older version installed, so only do it on purpose",
+            "matchPackageNames": [
+                "io.jenkins.plugins:oidc-provider"
+            ],
+            "enabled": false
+        }
+    ],
     "customManagers": [
         {
             "customType": "regex",

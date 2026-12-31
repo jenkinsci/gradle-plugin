@@ -243,8 +243,9 @@ The URL of the Develocity instance.
 Whether to allow publishing to a server with a self-signed certificate.
 
 `Develocity Access Key credential ID` +
-The credential ID of the access key for authenticating with the Develocity server.
-During the job execution, the access key is used to get a short-lived token from the Develocity server.
+The ID of the credential for authenticating with the Develocity server.
+This is either a `Secret text` credential containing the access key, or an <<_workload_identity,OpenID Connect id token credential>>.
+During the job execution, the credential is used to get a short-lived token from the Develocity server.
 
 [#_short_lived_access_tokens]
 ==== Short-lived access tokens
@@ -252,6 +253,24 @@ Develocity access keys are long-lived, creating risks if they are leaked. To avo
 If a short-lived token fails to be retrieved (for example, if the Develocity server version is lower than `2024.1`), no access key will be set.
 In that case, Develocity authenticated operations like build cache read/write and build scan publication will fail without failing the build.
 For more information on short-lived tokens, see https://docs.gradle.com/develocity/api-manual/#short_lived_access_tokens[Develocity API documentation].
+
+[#_workload_identity]
+==== Workload identity
+Instead of storing an access key in Jenkins, builds can authenticate with an id token that Jenkins creates for each build.
+This requires the https://plugins.jenkins.io/oidc-provider/[OpenID Connect Provider plugin], version `219.v598fcf17d4b_c` or later, and a Develocity server that is configured to trust the id tokens of your Jenkins controller.
+
+. Create a credential of kind `OpenID Connect id token` (not `OpenID Connect id token as file`).
+. Set its audience to the URL of the Develocity server, for example `https://develocity.example.com`.
+. Select the credential in `Develocity Access Key credential ID`.
+
+The audience decides where the id token is sent:
+
+* If `Develocity server url` is set, the audience must have the same scheme, host and port. Otherwise, no id token is created and the build log contains an error.
+* If `Develocity server url` is not set, the id token is sent to the server in the audience.
+
+If the id token can't be created, or Develocity doesn't accept it, the build continues without Develocity credentials and the build log contains an error.
+
+NOTE: The OpenID Connect Provider plugin is optional. But if it is installed, Jenkins only loads the Gradle plugin if its version is `219.v598fcf17d4b_c` or later, even if you use an access key.
 
 ==== Gradle specific configuration options
 

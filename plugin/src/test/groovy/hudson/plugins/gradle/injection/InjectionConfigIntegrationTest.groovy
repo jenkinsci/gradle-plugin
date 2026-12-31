@@ -89,7 +89,7 @@ class InjectionConfigIntegrationTest extends BaseJenkinsIntegrationTest {
             SystemCredentialsProvider.getInstance().save()
         }
 
-        with(InjectionConfig.get().doCheckAccessKeyCredentialId(accessKey)) {
+        with(InjectionConfig.get().doCheckAccessKeyCredentialId(accessKey, null)) {
             kind == expectedKind
             message == expectedMssage
         }

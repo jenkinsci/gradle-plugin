@@ -5,6 +5,7 @@
            <div class="alert alert-info" role="alert">
                <l:icon class="icon-help icon-sm" alt="${%Access key format help}"/>
                The access key must be in the <b><span>&lt;</span>server host name<span>&gt;</span>=<span>&lt;</span>access key<span>&gt;</span></b> format.
+               An OpenID Connect id token credential can be used instead. Its audience must be the URL of the Develocity server.
                For more details please refer to the <a class="alert-link" href="https://docs.gradle.com/enterprise/gradle-plugin/#manual_access_key_configuration" target="_blank">documentation</a>.
            </div>
            <c:select default="${instance.accessKeyCredentialId}"/>

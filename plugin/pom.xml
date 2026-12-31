@@ -38,7 +38,7 @@
 
     <properties>
         <!-- https://www.jenkins.io/doc/developer/plugin-development/choosing-jenkins-baseline/ -->
-        <jenkins.version>2.528.1</jenkins.version>
+        <jenkins.version>2.541.3</jenkins.version>
         <gitHubRepo>jenkinsci/${project.artifactId}-plugin</gitHubRepo>
 
         <spotless.check.skip>true</spotless.check.skip>
@@ -54,10 +54,16 @@
             <dependency>
                 <!-- Pick up common dependencies for the selected LTS line: https://github.com/jenkinsci/bom#usage -->
                 <groupId>io.jenkins.tools.bom</groupId>
-                <artifactId>bom-2.528.x</artifactId>
-                <version>5750.vec44cb_c78352</version>
+                <artifactId>bom-2.541.x</artifactId>
+                <version>6005.v4235c33d86a_5</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <!-- Needed by oidc-provider. The BOM has an older version, which would break it in tests. -->
+                <groupId>io.jenkins.plugins</groupId>
+                <artifactId>jjwt-api</artifactId>
+                <version>0.13.0-141.vd58b_a_9592b_6c</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -76,6 +82,13 @@
         <dependency>
             <groupId>io.jenkins.plugins</groupId>
             <artifactId>commons-lang3-api</artifactId>
+        </dependency>
+        <dependency>
+            <!-- Jenkins won't load this plugin if an older version is installed, even though it is optional. So don't raise it without need. -->
+            <groupId>io.jenkins.plugins</groupId>
+            <artifactId>oidc-provider</artifactId>
+            <version>219.v598fcf17d4b_c</version>
+            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>io.jenkins.plugins</groupId>
